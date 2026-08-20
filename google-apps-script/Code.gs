@@ -58,6 +58,9 @@ function handleRequest(e, method) {
       if (!progress) return json_({ error: '找不到小隊' }, 404);
       return json_(progress);
     }
+    if (action === 'board') {
+      return json_(getBoardProgress_());
+    }
     if (action === 'lock') {
       return json_(lockStation_(stationId));
     }
@@ -80,7 +83,7 @@ function handleRequest(e, method) {
     return json_({
       ok: true,
       service: 'Brown Bear Camp System',
-      hint: 'Use action=bootstrap|team|lock|checkIn|treasure|complete|undo|reset'
+      hint: 'Use action=bootstrap|team|board|lock|checkIn|treasure|complete|undo|reset'
     });
   } catch (err) {
     return json_({ ok: false, error: String(err) }, 500);
@@ -239,6 +242,51 @@ function getTeamProgress_(teamId) {
     judgedCount: judgedCount,
     passCount: passCount,
     totalStations: stations.length
+  };
+}
+
+/** 全小隊進度看板（關主統計圖） */
+function getBoardProgress_() {
+  var attempts = readAttempts_();
+  var stations = getStations_();
+  var teamList = getTeams_();
+  var rows = teamList.map(function (team) {
+    var cells = stations.map(function (station) {
+      return {
+        stationId: station.id,
+        order: station.order,
+        shortName: station.shortName,
+        state: getStationState_(attempts, team.eventId, team.id, station.id)
+      };
+    });
+    var passCount = cells.filter(function (c) { return c.state === 'pass'; }).length;
+    return {
+      team: team,
+      cells: cells,
+      passCount: passCount,
+      totalStations: stations.length,
+      rate: stations.length ? Math.round((passCount / stations.length) * 100) : 0
+    };
+  });
+
+  rows.sort(function (a, b) {
+    if (b.passCount !== a.passCount) return b.passCount - a.passCount;
+    return a.team.id.localeCompare(b.team.id);
+  });
+
+  for (var i = 0; i < rows.length; i++) {
+    rows[i].rank = i + 1;
+  }
+
+  return {
+    event: { id: EVENT_ID, name: EVENT_NAME },
+    updatedAt: new Date().toISOString(),
+    stations: stations.map(function (s) {
+      return { id: s.id, order: s.order, shortName: s.shortName, name: s.name };
+    }),
+    rows: rows,
+    teamCount: teamList.length,
+    stationCount: stations.length
   };
 }
 

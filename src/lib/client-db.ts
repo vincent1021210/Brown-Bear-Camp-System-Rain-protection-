@@ -263,6 +263,88 @@ export async function getTeamProgress(teamId: string) {
   };
 }
 
+export interface BoardStation {
+  id: string;
+  order: number;
+  shortName: string;
+  name: string;
+}
+
+export interface BoardRow {
+  rank: number;
+  team: Team;
+  cells: Array<{
+    stationId: string;
+    order: number;
+    shortName: string;
+    state: StationPlayState;
+  }>;
+  passCount: number;
+  totalStations: number;
+  rate: number;
+}
+
+export interface BoardProgress {
+  event: { id: string; name: string };
+  updatedAt: string;
+  stations: BoardStation[];
+  rows: BoardRow[];
+  teamCount: number;
+  stationCount: number;
+}
+
+/** 全小隊進度看板（關主統計圖） */
+export async function getBoardProgress(): Promise<BoardProgress> {
+  const remote = await gasGet<BoardProgress & { error?: string }>("board");
+  if (remote && !remote.error && remote.rows?.length) {
+    return remote;
+  }
+
+  const stationList = stations();
+  const db = readDb();
+  const rows: BoardRow[] = teams().map((team) => {
+    const cells = stationList.map((station) => ({
+      stationId: station.id,
+      order: station.order,
+      shortName: station.shortName,
+      state: getStationState(db.attempts, team.eventId, team.id, station.id),
+    }));
+    const passCount = cells.filter((c) => c.state === "pass").length;
+    return {
+      rank: 0,
+      team,
+      cells,
+      passCount,
+      totalStations: stationList.length,
+      rate: stationList.length
+        ? Math.round((passCount / stationList.length) * 100)
+        : 0,
+    };
+  });
+
+  rows.sort((a, b) => {
+    if (b.passCount !== a.passCount) return b.passCount - a.passCount;
+    return a.team.id.localeCompare(b.team.id);
+  });
+  rows.forEach((row, index) => {
+    row.rank = index + 1;
+  });
+
+  return {
+    event: { id: EVENT_ID, name: EVENT_NAME },
+    updatedAt: new Date().toISOString(),
+    stations: stationList.map((s) => ({
+      id: s.id,
+      order: s.order,
+      shortName: s.shortName,
+      name: s.name,
+    })),
+    rows,
+    teamCount: rows.length,
+    stationCount: stationList.length,
+  };
+}
+
 export function parseTeamQr(raw: string): TeamQrPayload | null {
   try {
     const data = JSON.parse(raw) as TeamQrPayload;

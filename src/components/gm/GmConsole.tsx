@@ -303,6 +303,14 @@ export function GmConsole() {
         </div>
         <p className="text-xs tracking-[0.3em] text-[#9bb6d4]">任務完成判定・雨備</p>
         <h1 className="mt-2 font-display text-3xl font-bold text-[#f0c674]">關主畫面</h1>
+        <div className="mt-4">
+          <Link
+            href="/gm/board"
+            className="inline-flex rounded-xl border border-[#5bc0de]/70 bg-[#0d2244]/80 px-4 py-2.5 text-sm font-medium text-[#9adcf0] transition hover:border-[#5bc0de] hover:bg-[#12315a]"
+          >
+            每小隊統計圖 →
+          </Link>
+        </div>
         {station && (
           <p className="mt-2 text-sm text-[#d7e6f7]">
             已鎖定：第{station.order}關_{station.shortName || station.name}
